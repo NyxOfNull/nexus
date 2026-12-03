@@ -1,0 +1,1221 @@
+<!DOCTYPE html>
+<!--
+=====================================================================
+ NEXUS — The Learning Codex : README (question bank format)
+=====================================================================
+ Open this file in Chrome, choose "Import JSON", pick one or more
+ question bank files. Nothing is uploaded anywhere.
+
+ SCHEMA
+ {
+   "unitId": "unit5",                     required, unique per unit
+   "title": "Cyber Crimes and Cyber Laws",required
+   "description": "Study questions",      optional
+   "questions": [                         required, at least 1
+     {
+       "id": "u5-001",                    required, unique in the file
+       "topic": "Intellectual Property",  required
+       "difficulty": "easy",              required: easy | medium | hard
+       "question": "Question text?",      required
+       "options": [                       required, EXACTLY 4
+         { "id": "A", "text": "...", "explanation": "Why right/wrong." },
+         { "id": "B", "text": "...", "explanation": "Why right/wrong." },
+         { "id": "C", "text": "...", "explanation": "Why right/wrong." },
+         { "id": "D", "text": "...", "explanation": "Why right/wrong." }
+       ],
+       "correctOptionId": "B"             required, matches an option id
+     }
+   ]
+ }
+ Extra fields (e.g. "source", "tags") are allowed and ignored.
+
+ RULES FOR VALID FILES
+ - Plain JSON: double quotes, no comments, no trailing commas,
+   no Markdown code fences around the content.
+ - Escape double quotes inside text as \" and line breaks as \n.
+ - Option ids must be unique within a question. Use A, B, C, D.
+ - Text is shown as plain text (HTML tags are not interpreted).
+ - Options appear in file order, so vary which letter is correct.
+
+ PROMPT TEMPLATE FOR GENERATING A UNIT
+   "Create N multiple-choice questions for <unit name> as raw JSON
+    matching this schema: <paste schema>. Use unitId '<unitN>', ids
+    '<uN-001>' onward, a mix of easy/medium/hard, consistent topic
+    names, exactly four options, an explanation for every option,
+    and vary the correct letter. Base them only on my notes."
+
+ UPDATING A BANK
+ - Import a file with the same unitId to replace that unit's bank.
+ - Progress is kept for questions whose id, wording, options and
+   correct answer are unchanged. Edited questions count as new.
+ - Different unitIds keep completely separate progress.
+ - Progress lives in this browser's localStorage. Clearing site data
+   erases it. Keep your JSON files and keep this HTML in one place.
+=====================================================================
+-->
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEXUS — The Learning Codex</title>
+<style>
+/* ---------- Theme tokens: all colours live here ---------- */
+:root {
+  --bg-primary: #F4F2ED;
+  --bg-card: #FCFBF8;
+  --bg-soft: #EFECE6;
+  --text-primary: #292832;
+  --text-secondary: #66656F;
+  --accent-primary: #8070AC;
+  --accent-strong: #6D5D9B;
+  --accent-soft: #ECE8F4;
+  --on-accent: #FFFFFF;
+  --accent-secondary: #78968B;
+  --border-color: #E5E1DA;
+  --success-color: #4F7A62;
+  --success-soft: #E5EFE7;
+  --error-color: #9E5964;
+  --error-soft: #F5E6E7;
+  --shadow-color: rgba(52, 45, 70, .07);
+  --overlay-color: rgba(41, 40, 50, .45);
+  --card-radius: 16px;
+  --control-radius: 10px;
+  --transition-speed: .22s;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --space-1: .25rem; --space-2: .5rem; --space-3: .75rem;
+  --space-4: 1rem; --space-5: 1.5rem; --space-6: 2rem;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg-primary: #1D1B24;
+  --bg-card: #27242F;
+  --bg-soft: #322E3D;
+  --text-primary: #ECE8E1;
+  --text-secondary: #ADA8B8;
+  --accent-primary: #A797D1;
+  --accent-strong: #B3A4DA;
+  --accent-soft: #37314A;
+  --on-accent: #1D1B24;
+  --accent-secondary: #8FB0A3;
+  --border-color: #3C3749;
+  --success-color: #9CC6A9;
+  --success-soft: #263930;
+  --error-color: #D9A0A8;
+  --error-soft: #412D35;
+  --shadow-color: rgba(8, 6, 14, .28);
+  --overlay-color: rgba(10, 8, 15, .68);
+  color-scheme: dark;
+}
+
+/* ---------- Base ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+html { font-size: 100%; }
+html[data-text="large"] { font-size: 112.5%; }
+body {
+  margin: 0; background: var(--bg-primary); color: var(--text-primary);
+  font-family: var(--font-body); line-height: 1.55;
+  transition: background-color var(--transition-speed), color var(--transition-speed);
+}
+h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.3; margin: 0; }
+p { margin: 0; }
+button, select, input { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--accent-primary); outline-offset: 2px; }
+[tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
+[hidden] { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.muted { color: var(--text-secondary); }
+.small { font-size: .85rem; }
+.wrap { width: min(1040px, 100% - 2rem); margin-inline: auto; }
+.narrow { max-width: 780px; margin-inline: auto; }
+.stack { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); }
+.row { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+.row.between { justify-content: space-between; }
+.card {
+  background: var(--bg-card); border: 1px solid var(--border-color);
+  border-radius: var(--card-radius); padding: var(--space-5);
+  box-shadow: 0 6px 24px var(--shadow-color); min-width: 0;
+}
+.eyebrow { font-size: .74rem; letter-spacing: .1em; text-transform: uppercase; color: var(--text-secondary); overflow-wrap: anywhere; }
+
+/* ---------- Controls ---------- */
+.btn {
+  border: 1px solid var(--border-color); background: var(--bg-card);
+  border-radius: var(--control-radius); padding: .55rem 1rem; cursor: pointer;
+  transition: background-color var(--transition-speed), border-color var(--transition-speed), transform var(--transition-speed);
+}
+.btn:hover:not(:disabled) { border-color: var(--accent-primary); transform: translateY(-1px); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.primary { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--on-accent); font-weight: 600; }
+.btn.ghost { background: transparent; }
+.btn.danger { color: var(--error-color); }
+.field { display: grid; gap: var(--space-1); font-size: .85rem; color: var(--text-secondary); min-width: 0; }
+select {
+  background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-color);
+  border-radius: var(--control-radius); padding: .5rem .7rem; width: 100%; max-width: 100%;
+}
+input[type="checkbox"] { accent-color: var(--accent-primary); width: 1.05rem; height: 1.05rem; }
+.check { display: flex; align-items: center; gap: var(--space-2); cursor: pointer; }
+
+/* ---------- Header ---------- */
+.site-header { border-bottom: 1px solid var(--border-color); background: var(--bg-card); }
+.site-header .wrap { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-5); align-items: center; padding-block: var(--space-3); }
+.brand { display: flex; align-items: center; gap: var(--space-3); min-width: 0; flex: 1 1 260px; }
+.sigil { width: 2.4rem; height: 2.4rem; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--accent-soft); color: var(--accent-strong); font-size: 1.2rem; }
+.brand h1 { font-size: 1.1rem; }
+.brand p { font-size: .8rem; color: var(--text-secondary); overflow-wrap: anywhere; }
+.header-progress { display: grid; gap: var(--space-1); width: 170px; font-size: .75rem; color: var(--text-secondary); }
+.bar { height: 7px; border-radius: 99px; background: var(--bg-soft); overflow: hidden; }
+.bar > span { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--accent-primary); transition: width .45s ease; }
+.bar.sage > span { background: var(--accent-secondary); }
+
+main { padding-block: var(--space-6); }
+
+/* ---------- Dashboard ---------- */
+.hero { display: flex; flex-wrap: wrap; gap: var(--space-5); justify-content: space-between; align-items: center; border-top: 4px solid var(--accent-primary); }
+.hero > div { min-width: 0; flex: 1 1 320px; overflow-wrap: anywhere; }
+.hero h2 { font-size: 1.7rem; margin-block: var(--space-2); }
+.rank { display: inline-block; margin-top: var(--space-3); padding: .2rem .75rem; border-radius: 99px; background: var(--accent-soft); font-size: .82rem; }
+.stats { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.stat { padding: var(--space-4); }
+.stat strong { display: block; font-family: var(--font-display); font-size: 1.8rem; font-weight: 600; }
+.columns { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); align-items: start; }
+.filters { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.bank { display: flex; gap: var(--space-2); }
+.bank-pick { flex: 1; min-width: 0; text-align: left; overflow-wrap: anywhere; }
+.bank-pick[aria-pressed="true"] { border-color: var(--accent-primary); background: var(--accent-soft); }
+.topic-row { display: grid; gap: var(--space-1); overflow-wrap: anywhere; }
+
+/* ---------- Quiz ---------- */
+.question-card { overflow-wrap: anywhere; }
+.question-card.enter { animation: slide-in .28s ease both; }
+.question-card h2 { font-size: 1.35rem; margin-block: var(--space-4) var(--space-5); white-space: pre-line; }
+.chip { font-size: .75rem; padding: .18rem .65rem; border-radius: 99px; border: 1px solid var(--border-color); background: var(--bg-soft); }
+.chip.easy { color: var(--success-color); }
+.chip.hard { color: var(--error-color); }
+.options { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-3); }
+.option {
+  border: 1px solid var(--border-color); border-radius: var(--card-radius); overflow: hidden;
+  transition: border-color var(--transition-speed), background-color var(--transition-speed), transform var(--transition-speed);
+}
+.option button { display: flex; gap: var(--space-3); align-items: center; width: 100%; text-align: left; background: transparent; border: 0; padding: var(--space-4); cursor: pointer; }
+.option button:focus-visible { outline-offset: -4px; border-radius: var(--card-radius); }
+.option:not(.locked):hover { border-color: var(--accent-primary); background: var(--accent-soft); transform: translateY(-1px); }
+.option.locked button { cursor: default; }
+.letter { flex: none; width: 2rem; height: 2rem; display: grid; place-items: center; border-radius: 50%; background: var(--bg-soft); font-weight: 600; font-size: .9rem; }
+.option-text { flex: 1; min-width: 0; white-space: pre-line; }
+kbd { font-family: var(--font-body); font-size: .72rem; border: 1px solid var(--border-color); border-bottom-width: 2px; border-radius: 5px; padding: 0 .4rem; color: var(--text-secondary); }
+.option.correct { border-color: var(--success-color); background: var(--success-soft); }
+.option.wrong { border-color: var(--error-color); background: var(--error-soft); }
+.option.chosen { border-width: 2px; }
+.option.correct .letter { background: var(--success-color); color: var(--bg-card); }
+.option.wrong .letter { background: var(--error-color); color: var(--bg-card); }
+.explanation { border-top: 1px dashed var(--border-color); padding: var(--space-3) var(--space-4) var(--space-4); font-size: .93rem; }
+.explanation strong { display: block; font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; color: var(--text-secondary); }
+.option.correct .explanation strong { color: var(--success-color); }
+.option.wrong .explanation strong { color: var(--error-color); }
+.explanation p { white-space: pre-line; }
+.reveal .explanation, .reveal .verdict { animation: fade-up .35s ease both; }
+.reveal .option.correct.chosen { animation: glow .7s ease; }
+.verdict { margin-bottom: var(--space-4); padding: var(--space-3) var(--space-4); border-radius: var(--control-radius); background: var(--bg-soft); font-weight: 600; }
+.verdict.good { background: var(--success-soft); color: var(--success-color); }
+.verdict.bad { background: var(--error-soft); color: var(--error-color); }
+.nav-bar { position: sticky; bottom: 0; background: var(--bg-primary); padding-block: var(--space-3); z-index: 2; }
+.map { display: flex; flex-wrap: wrap; gap: var(--space-2); max-height: 11rem; overflow-y: auto; padding: var(--space-1); }
+.dot { width: 2.2rem; height: 2.2rem; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-card); cursor: pointer; font-size: .8rem; }
+.dot.correct { background: var(--success-soft); border-color: var(--success-color); }
+.dot.wrong { background: var(--error-soft); border-color: var(--error-color); }
+.dot.skipped { border-style: dashed; border-color: var(--accent-primary); }
+.dot[aria-current="step"] { box-shadow: 0 0 0 3px var(--accent-primary); }
+summary { cursor: pointer; }
+
+/* ---------- Results ---------- */
+.score { text-align: center; }
+.ring { --value: 0; width: 150px; height: 150px; margin: var(--space-4) auto; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--accent-secondary) calc(var(--value) * 1%), var(--bg-soft) 0); }
+.ring span { width: 120px; height: 120px; border-radius: 50%; background: var(--bg-card); display: grid; place-items: center; font: 600 1.9rem var(--font-display); }
+.missed li { border-left: 3px solid var(--error-color); padding-left: var(--space-3); overflow-wrap: anywhere; }
+
+/* ---------- Dialogs and toast ---------- */
+dialog { width: min(480px, 100% - 2rem); max-height: 85vh; border: 1px solid var(--border-color); border-radius: var(--card-radius); background: var(--bg-card); color: var(--text-primary); padding: var(--space-5); overflow-wrap: anywhere; }
+dialog::backdrop { background: var(--overlay-color); }
+dialog ul { padding-left: 1.2rem; }
+.toast { overflow-wrap: anywhere; position: fixed; left: 50%; bottom: 5rem; transform: translateX(-50%); width: max-content; max-width: calc(100% - 2rem); background: var(--text-primary); color: var(--bg-card); padding: var(--space-3) var(--space-4); border-radius: var(--control-radius); z-index: 5; animation: fade-in .25s ease; }
+
+@keyframes slide-in { from { opacity: 0; transform: translateX(10px); } }
+@keyframes fade-up { from { opacity: 0; transform: translateY(6px); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes glow { 40% { box-shadow: 0 0 0 7px var(--success-soft); transform: scale(1.008); } }
+
+@media (max-width: 600px) {
+  main { padding-block: var(--space-4); }
+  .card { padding: var(--space-4); }
+  .hero h2 { font-size: 1.4rem; }
+  .question-card h2 { font-size: 1.15rem; }
+  .header-progress { width: 100%; order: 3; }
+  kbd, .key-hint { display: none; }
+  .nav-bar .btn { flex: 1; padding-inline: .5rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after { animation: none !important; transition: none !important; }
+</style>
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <div class="brand">
+      <span class="sigil" aria-hidden="true">✦</span>
+      <div>
+        <h1>NEXUS — The Learning Codex</h1>
+        <p id="header-unit">No unit selected</p>
+      </div>
+    </div>
+    <div class="header-progress">
+      <span id="header-progress-label">0 of 0 explored</span>
+      <div class="bar" id="header-bar" role="progressbar" aria-label="Unit progress" aria-valuemin="0" aria-valuemax="100"><span></span></div>
+    </div>
+    <div class="row">
+      <button type="button" class="btn ghost" data-action="theme" id="theme-button">☾ Dark</button>
+      <button type="button" class="btn ghost" data-action="settings">⚙ Settings</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap" id="app"></main>
+<noscript><p class="wrap">Please enable JavaScript to use NEXUS.</p></noscript>
+
+<input type="file" id="file-input" accept=".json,application/json" multiple hidden>
+<div id="announcer" class="sr-only" aria-live="polite"></div>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<dialog id="message-dialog" aria-labelledby="message-title">
+  <div class="stack">
+    <h2 id="message-title"></h2>
+    <div id="message-body"></div>
+    <form method="dialog" class="row" id="message-actions"></form>
+  </div>
+</dialog>
+
+<dialog id="settings-dialog" aria-labelledby="settings-title">
+  <div class="stack">
+    <h2 id="settings-title">Settings</h2>
+    <label class="field">Theme
+      <select data-setting="theme"><option value="light">Soft Academia (light)</option><option value="dark">Midnight Knowledge (dark)</option></select>
+    </label>
+    <label class="field">Text size
+      <select data-setting="textSize"><option value="normal">Standard</option><option value="large">Larger</option></select>
+    </label>
+    <label class="check"><input type="checkbox" data-setting="shuffle"> Shuffle questions in new sessions</label>
+    <label class="check"><input type="checkbox" data-setting="reducedMotion"> Reduce motion</label>
+    <p class="small muted">Keys in a quiz: 1–4 answer, ← → move, S skip.</p>
+    <div class="row">
+      <button type="button" class="btn" data-action="template">Download JSON template</button>
+      <button type="button" class="btn danger" data-action="reset-unit">Reset this unit's progress</button>
+      <button type="button" class="btn danger" data-action="reset-all">Reset all progress</button>
+    </div>
+    <button type="button" class="btn primary" data-action="close-settings">Done</button>
+  </div>
+</dialog>
+
+<!-- Demonstration data only. Real units are imported from JSON files. -->
+<script type="application/json" id="demo-bank">
+{
+  "unitId": "demo",
+  "title": "Demonstration Unit",
+  "description": "Three sample questions that show how the codex works.",
+  "questions": [
+    {
+      "id": "demo-001",
+      "topic": "Using the Codex",
+      "difficulty": "easy",
+      "question": "Which file type does this application import as a question bank?",
+      "options": [
+        { "id": "A", "text": "A Word document", "explanation": "Incorrect. The engine does not read Word documents." },
+        { "id": "B", "text": "A JSON file", "explanation": "Correct. Question banks are JSON files that follow the schema in the README comment." },
+        { "id": "C", "text": "A PNG image", "explanation": "Incorrect. Images cannot be imported as question data." },
+        { "id": "D", "text": "An MP3 recording", "explanation": "Incorrect. Audio files are not supported." }
+      ],
+      "correctOptionId": "B"
+    },
+    {
+      "id": "demo-002",
+      "topic": "Study Technique",
+      "difficulty": "medium",
+      "question": "Which activity is the clearest example of active recall?",
+      "options": [
+        { "id": "A", "text": "Re-reading a highlighted chapter", "explanation": "Incorrect. Re-reading builds familiarity but does not require retrieving anything from memory." },
+        { "id": "B", "text": "Copying notes neatly", "explanation": "Incorrect. Copying can be done with the source in view, so little retrieval is needed." },
+        { "id": "C", "text": "Answering a question before checking the notes", "explanation": "Correct. You must pull the answer from memory first, which is what active recall means." },
+        { "id": "D", "text": "Watching a lecture a second time", "explanation": "Incorrect. This is mostly passive review." }
+      ],
+      "correctOptionId": "C"
+    },
+    {
+      "id": "demo-003",
+      "topic": "Study Technique",
+      "difficulty": "hard",
+      "question": "A learner has four study hours before an exam two weeks away. Which plan applies spaced repetition?",
+      "options": [
+        { "id": "A", "text": "Four one-hour sessions spread over the two weeks", "explanation": "Correct. Separating sessions in time lets some forgetting occur, so each review strengthens recall." },
+        { "id": "B", "text": "One four-hour session the night before", "explanation": "Incorrect. This is massed practice, or cramming." },
+        { "id": "C", "text": "Four hours in a single sitting today", "explanation": "Incorrect. Studying early is still massed practice if there are no later reviews." },
+        { "id": "D", "text": "Reading the easiest topic four times in a row", "explanation": "Incorrect. Immediate repetition has no spacing and neglects harder material." }
+      ],
+      "correctOptionId": "A"
+    }
+  ]
+}
+</script>
+
+<script>
+(() => {
+"use strict";
+
+/* ================= Constants and state ================= */
+const PREFIX = "nexus.v1.";
+const DIFFICULTIES = ["easy", "medium", "hard"];
+const DEMO_TEXT = document.getElementById("demo-bank").textContent;
+const $ = (id) => document.getElementById(id);
+
+const state = {
+  settings: { theme: "light", textSize: "normal", shuffle: false, reducedMotion: false, unitId: null, view: "dashboard" },
+  banks: new Map(),          // unitId -> normalised bank
+  progress: null,            // { records, history, session } for the current unit
+  review: null,              // temporary read-only session (never saved)
+  filters: { topic: "", difficulty: "", pool: "all" },
+  view: "dashboard",
+  clockStart: null
+};
+let storageWarned = false;
+let dialogResolve = null;
+let toastTimer = null;
+
+/* ================= Storage ================= */
+function readStore(key, fallback) {
+  try {
+    const raw = localStorage.getItem(PREFIX + key);
+    return raw === null ? fallback : JSON.parse(raw);
+  } catch { return fallback; }
+}
+function writeStore(key, value) {
+  try {
+    if (value === null) localStorage.removeItem(PREFIX + key);
+    else localStorage.setItem(PREFIX + key, JSON.stringify(value));
+  } catch {
+    if (!storageWarned) toast("Browser storage is unavailable or full. Changes may not survive a refresh.");
+    storageWarned = true;
+  }
+}
+const saveSettings = () => writeStore("settings", state.settings);
+const saveLibrary = () => writeStore("library", [...state.banks.keys()]);
+const emptyProgress = () => ({ records: {}, history: [], session: null });
+
+function loadProgress(unitId) {
+  const saved = readStore("progress." + unitId, null);
+  const progress = emptyProgress();
+  if (saved && typeof saved === "object") {
+    if (saved.records && typeof saved.records === "object") progress.records = saved.records;
+    if (Array.isArray(saved.history)) progress.history = saved.history;
+    const s = saved.session;
+    const bank = state.banks.get(unitId);
+    if (s && bank && Array.isArray(s.keys) && s.keys.length && Array.isArray(s.source) &&
+        s.answers && s.skipped && s.keys.every((k) => bank.byKey.has(k))) {
+      s.index = Math.min(Math.max(0, s.index | 0), s.keys.length - 1);
+      progress.session = s;
+    }
+  }
+  return progress;
+}
+function saveProgress() {
+  const bank = currentBank();
+  if (bank) writeStore("progress." + bank.unitId, state.progress);
+}
+
+/* ================= Question banks ================= */
+function validateQuestionBank(data) {
+  const errors = [];
+  const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+  const isText = (v) => typeof v === "string" && v.trim() !== "";
+  if (!isObject(data)) return ["The file must contain a single JSON object."];
+  if (!isText(data.unitId)) errors.push('"unitId" must be a non-empty string.');
+  if (!isText(data.title)) errors.push('"title" must be a non-empty string.');
+  if (data.description !== undefined && typeof data.description !== "string") errors.push('"description" must be a string.');
+  if (!Array.isArray(data.questions) || data.questions.length === 0) {
+    errors.push('"questions" must be a non-empty array.');
+    return errors;
+  }
+  const ids = new Set();
+  data.questions.forEach((q, i) => {
+    let at = `Question ${i + 1}`;
+    if (!isObject(q)) { errors.push(`${at}: must be an object.`); return; }
+    if (!isText(q.id)) errors.push(`${at}: "id" must be a non-empty string.`);
+    else {
+      at += ` (${q.id})`;
+      if (ids.has(q.id.trim())) errors.push(`${at}: duplicate question id.`);
+      ids.add(q.id.trim());
+    }
+    if (!isText(q.topic)) errors.push(`${at}: "topic" is missing.`);
+    if (!isText(q.question)) errors.push(`${at}: "question" text is missing.`);
+    if (!DIFFICULTIES.includes(q.difficulty)) errors.push(`${at}: "difficulty" must be "easy", "medium" or "hard".`);
+    if (!Array.isArray(q.options) || q.options.length !== 4) {
+      errors.push(`${at}: needs exactly four options.`);
+      return;
+    }
+    const optionIds = new Set();
+    q.options.forEach((o, j) => {
+      const where = `${at}, option ${j + 1}`;
+      if (!isObject(o)) { errors.push(`${where}: must be an object.`); return; }
+      if (!isText(o.id)) errors.push(`${where}: "id" must be a non-empty string.`);
+      else if (optionIds.has(o.id)) errors.push(`${where}: duplicate option id "${o.id}".`);
+      else optionIds.add(o.id);
+      if (!isText(o.text)) errors.push(`${where}: "text" is missing.`);
+      if (!isText(o.explanation)) errors.push(`${where}: "explanation" is missing.`);
+    });
+    if (!optionIds.has(q.correctOptionId)) errors.push(`${at}: "correctOptionId" does not match any option id.`);
+  });
+  return errors;
+}
+
+/* Fingerprint ties saved progress to a question's actual content. */
+function hashText(text) {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(36);
+}
+function buildBank(data) {
+  const byKey = new Map();
+  const questions = data.questions.map((q) => {
+    const correct = q.options.find((o) => o.id === q.correctOptionId);
+    const print = JSON.stringify([q.question, q.options.map((o) => [o.id, o.text]), correct.id]);
+    const item = { ...q, topic: q.topic.trim(), key: `${q.id.trim()}:${hashText(print)}` };
+    byKey.set(item.key, item);
+    return item;
+  });
+  return { unitId: data.unitId.trim(), title: data.title.trim(), description: data.description || "", questions, byKey, raw: data };
+}
+const currentBank = () => state.banks.get(state.settings.unitId) || null;
+
+function addBank(bank) {
+  state.banks.set(bank.unitId, bank);
+  writeStore("bank." + bank.unitId, bank.raw);
+  saveLibrary();
+}
+function selectBank(unitId) {
+  pauseClock();
+  saveProgress();
+  state.settings.unitId = unitId;
+  state.progress = unitId ? loadProgress(unitId) : emptyProgress();
+  state.review = null;
+  state.filters = { topic: "", difficulty: "", pool: "all" };
+  saveSettings();
+}
+
+function readFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("The file could not be read."));
+    reader.readAsText(file, "utf-8");
+  });
+}
+async function loadQuestionBank(file) {
+  let data;
+  try {
+    const text = (await readFile(file)).replace(/^\uFEFF/, "");
+    data = JSON.parse(text);
+  } catch (error) {
+    await showMessage(`Could not import ${file.name}`, [`This is not valid JSON. ${error.message}`, "Check for trailing commas, comments, unescaped quotes or Markdown code fences."]);
+    return false;
+  }
+  const errors = validateQuestionBank(data);
+  if (errors.length) {
+    const shown = errors.slice(0, 10);
+    if (errors.length > 10) shown.push(`…and ${errors.length - 10} more problems.`);
+    await showMessage(`${file.name} does not match the schema`, shown);
+    return false;
+  }
+  const bank = buildBank(data);
+  const existing = state.banks.get(bank.unitId);
+  if (existing) {
+    const ok = await confirmAction("Replace this unit?", `A bank with unitId "${bank.unitId}" already exists ("${existing.title}"). Progress is kept for unchanged questions. An unfinished session may be closed.`, "Replace");
+    if (!ok) return false;
+  }
+  pauseClock();
+  saveProgress();
+  addBank(bank);
+  state.settings.unitId = null;       // avoid saving stale state over the new bank
+  selectBank(bank.unitId);
+  toast(`Imported "${bank.title}" with ${bank.questions.length} questions.`);
+  return true;
+}
+async function importFiles(files) {
+  let imported = false;
+  for (const file of files) imported = (await loadQuestionBank(file)) || imported;
+  if (imported) showView("dashboard");
+}
+
+/* ================= Selection helpers ================= */
+function shuffleQuestions(keys) {
+  const out = [...keys];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+const recordFor = (key) => state.progress.records[key] || null;
+function filterQuestions({ topic = "", difficulty = "", pool = "all" } = {}) {
+  const bank = currentBank();
+  if (!bank) return [];
+  return bank.questions.filter((q) => {
+    const record = recordFor(q.key);
+    return (!topic || q.topic === topic) &&
+      (!difficulty || q.difficulty === difficulty) &&
+      (pool !== "new" || !record) &&
+      (pool !== "wrong" || (record && !record.correct));
+  }).map((q) => q.key);
+}
+function summarise(keys, answerFor) {
+  const bank = currentBank();
+  const topics = new Map();
+  const result = { total: keys.length, attempted: 0, correct: 0, incorrect: [], topics };
+  keys.forEach((key) => {
+    const q = bank.byKey.get(key);
+    const answer = answerFor(key);
+    const t = topics.get(q.topic) || { total: 0, attempted: 0, correct: 0 };
+    t.total++;
+    if (answer) {
+      result.attempted++; t.attempted++;
+      if (answer.correct) { result.correct++; t.correct++; }
+      else result.incorrect.push(key);
+    }
+    topics.set(q.topic, t);
+  });
+  result.accuracy = result.attempted ? Math.round(100 * result.correct / result.attempted) : null;
+  return result;
+}
+const overallStats = () => summarise(currentBank().questions.map((q) => q.key), recordFor);
+const calculateResults = (session) => summarise(session.keys, (key) => session.answers[key]);
+
+/* ================= Session logic ================= */
+const activeSession = () => state.review || (state.progress && state.progress.session);
+
+function startQuiz(keys, label, shuffle = state.settings.shuffle) {
+  if (!keys.length) { toast("No questions match that selection."); return; }
+  pauseClock();
+  state.review = null;
+  state.progress.session = {
+    label, shuffle, source: [...keys], keys: shuffle ? shuffleQuestions(keys) : [...keys],
+    index: 0, answers: {}, skipped: {}, elapsed: 0, finished: false
+  };
+  saveProgress();
+  showView("quiz");
+}
+async function requestStart(keys, label) {
+  const s = state.progress.session;
+  if (s && !s.finished && Object.keys(s.answers).length) {
+    const ok = await confirmAction("Start a new session?", "Your unfinished session will be closed. Answers already given stay in your unit progress.", "Start new");
+    if (!ok) return;
+  }
+  startQuiz(keys, label);
+}
+function continueLearning() {
+  const s = state.progress.session;
+  if (s && !s.finished) { state.review = null; showView("quiz"); return; }
+  const fresh = filterQuestions({ pool: "new" });
+  startQuiz(fresh.length ? fresh : filterQuestions(), fresh.length ? "New questions" : "Full unit");
+}
+function startReview(keys, answers, label, returnTo) {
+  if (!keys.length) { toast("There is nothing to review yet."); return; }
+  pauseClock();
+  state.review = { label, keys, answers, skipped: {}, index: 0, isReview: true, returnTo };
+  showView("quiz");
+}
+function reviewFromRecords(onlyWrong) {
+  const keys = filterQuestions({ pool: onlyWrong ? "wrong" : "all" });
+  const answers = {};
+  keys.forEach((k) => { if (recordFor(k)) answers[k] = recordFor(k); });
+  startReview(keys, answers, onlyWrong ? "Review: incorrect" : "Review: all questions", "dashboard");
+}
+function reviewIncorrectAnswers() {
+  const s = state.progress.session;
+  startReview(calculateResults(s).incorrect, s.answers, "Review: incorrect", "results");
+}
+
+const evaluateAnswer = (question, optionId) => optionId === question.correctOptionId;
+
+function selectAnswer(position) {
+  const s = activeSession();
+  if (state.view !== "quiz" || !s || s.isReview || s.finished) return;
+  const key = s.keys[s.index];
+  const question = currentBank().byKey.get(key);
+  const option = question.options[position];
+  if (!option || s.answers[key]) return;                 // locked once answered
+  const correct = evaluateAnswer(question, option.id);
+  s.answers[key] = { selected: option.id, correct };
+  delete s.skipped[key];
+  const previous = recordFor(key);
+  state.progress.records[key] = { selected: option.id, correct, attempts: (previous ? previous.attempts : 0) + 1, at: Date.now() };
+  saveProgress();
+  displayQuestion({ reveal: true });
+  const right = question.options.findIndex((o) => o.id === question.correctOptionId);
+  announce(correct ? "Correct. Explanations are now shown." : `Incorrect. The correct answer is option ${right + 1}. Explanations are now shown.`);
+  const next = $("next-button");
+  if (next) next.focus({ preventScroll: true });
+}
+
+function goTo(index) {
+  const s = activeSession();
+  if (!s || index < 0 || index >= s.keys.length || index === s.index) return;
+  s.index = index;
+  if (!s.isReview) saveProgress();
+  displayQuestion({ enter: true });
+  window.scrollTo({ top: 0 });
+  $("question-title").focus({ preventScroll: true });
+}
+const previousQuestion = () => goTo(activeSession().index - 1);
+function nextQuestion() {
+  const s = activeSession();
+  const key = s.keys[s.index];
+  if (!s.isReview && !s.answers[key] && !s.skipped[key]) return;
+  if (s.index < s.keys.length - 1) goTo(s.index + 1);
+  else if (s.isReview) leaveReview();
+  else requestFinish();
+}
+function skipQuestion() {
+  const s = activeSession();
+  const key = s.keys[s.index];
+  if (s.isReview || s.answers[key]) return;
+  s.skipped[key] = true;
+  saveProgress();
+  if (s.index < s.keys.length - 1) goTo(s.index + 1);
+  else { displayQuestion(); requestFinish(); }
+}
+async function requestFinish() {
+  const s = state.progress.session;
+  const open = s.keys.filter((k) => !s.answers[k]);
+  if (open.length) {
+    const choice = await openDialog("Finish this session?", [`${open.length} question${open.length === 1 ? " is" : "s are"} still unanswered.`], [
+      { label: "Answer them", value: "answer", primary: true },
+      { label: "Finish anyway", value: "finish" },
+      { label: "Cancel", value: "" }
+    ]);
+    if (choice === "answer") {
+      const target = s.keys.indexOf(open[0]);
+      if (target === s.index) $("question-title").focus(); else goTo(target);
+    }
+    if (choice !== "finish") return;
+  }
+  finishQuiz();
+}
+function finishQuiz() {
+  const s = state.progress.session;
+  if (!s || s.finished) return;
+  pauseClock();
+  s.finished = true;
+  const r = calculateResults(s);
+  if (r.attempted) {
+    state.progress.history.unshift({ at: Date.now(), label: s.label, attempted: r.attempted, correct: r.correct, total: r.total, elapsed: s.elapsed });
+    state.progress.history.length = Math.min(state.progress.history.length, 20);
+  }
+  saveProgress();
+  showView("results");
+}
+function leaveReview() {
+  const target = state.review.returnTo;
+  state.review = null;
+  showView(target);
+}
+
+async function resetProgress(all) {
+  const bank = currentBank();
+  if (!all && !bank) return;
+  const ok = await confirmAction("Reset progress?", all ? "This erases answers, sessions and results for every unit. Question banks are kept." : `This erases answers, sessions and results for "${bank.title}".`, "Reset");
+  if (!ok) return;
+  pauseClock();
+  (all ? [...state.banks.keys()] : [bank.unitId]).forEach((id) => writeStore("progress." + id, null));
+  if (all) {
+    try {   // also clears progress left behind by removed banks
+      Object.keys(localStorage).filter((k) => k.startsWith(PREFIX + "progress.")).forEach((k) => localStorage.removeItem(k));
+    } catch { /* storage unavailable */ }
+  }
+  state.progress = emptyProgress();
+  state.review = null;
+  showView("dashboard");
+  toast("Progress reset.");
+}
+async function removeBank(unitId) {
+  const bank = state.banks.get(unitId);
+  const ok = await confirmAction("Remove question bank?", `"${bank.title}" will be removed from the library. Its progress is kept and returns if you import it again.`, "Remove");
+  if (!ok) return;
+  if (state.settings.unitId === unitId) { pauseClock(); saveProgress(); state.settings.unitId = null; }
+  state.banks.delete(unitId);
+  writeStore("bank." + unitId, null);
+  saveLibrary();
+  if (!state.settings.unitId) selectBank(state.banks.keys().next().value || null);
+  showView("dashboard");
+}
+
+/* ================= Clock ================= */
+function startClock() {
+  const s = state.progress && state.progress.session;
+  if (state.clockStart === null && state.view === "quiz" && !state.review && s && !s.finished && !document.hidden) state.clockStart = Date.now();
+}
+function pauseClock() {
+  if (state.clockStart === null) return;
+  const s = state.progress && state.progress.session;
+  if (s) s.elapsed += Date.now() - state.clockStart;
+  state.clockStart = null;
+}
+const elapsedNow = (s) => s.elapsed + (state.clockStart === null ? 0 : Date.now() - state.clockStart);
+function formatTime(ms) {
+  const total = Math.floor(ms / 1000);
+  const h = Math.floor(total / 3600), m = Math.floor(total / 60) % 60, s = String(total % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+}
+
+/* ================= DOM helpers ================= */
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(props)) {
+    if (value === undefined || value === null || value === false) continue;
+    if (name === "class") node.className = value;
+    else if (name === "text") node.textContent = value;
+    else node.setAttribute(name, value === true ? "" : value);
+  }
+  node.append(...children.flat().filter((c) => c !== null && c !== undefined && c !== false));
+  return node;
+}
+const button = (label, action, props = {}) => el("button", { type: "button", class: "btn", "data-action": action, ...props, text: label });
+const statCard = (label, value) => el("div", { class: "card stat" }, el("strong", { text: value }), el("span", { class: "muted small", text: label }));
+function barNode(percent, label, extra = "") {
+  const fill = el("span");
+  fill.style.width = percent + "%";
+  return el("div", { class: "bar " + extra, role: "progressbar", "aria-label": label, "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": Math.round(percent) }, fill);
+}
+function selectField(label, name, choices, selected) {
+  const select = el("select", { "data-filter": name }, choices.map(([value, text]) => el("option", { value, text })));
+  select.value = selected;
+  return el("label", { class: "field" }, label, select);
+}
+const percentText = (value) => value === null ? "—" : value + "%";
+const capitalise = (s) => s[0].toUpperCase() + s.slice(1);
+const announce = (text) => { $("announcer").textContent = text; };
+function toast(text) {
+  const box = $("toast");
+  box.textContent = text;
+  box.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { box.hidden = true; }, 4000);
+}
+
+/* ================= Dialogs ================= */
+function openDialog(title, lines, actions) {
+  const dialog = $("message-dialog");
+  $("message-title").textContent = title;
+  $("message-body").replaceChildren(lines.length > 1 ? el("ul", {}, lines.map((t) => el("li", { text: t }))) : el("p", { text: lines[0] }));
+  $("message-actions").replaceChildren(...actions.map((a) => el("button", { class: "btn" + (a.primary ? " primary" : ""), value: a.value, text: a.label })));
+  dialog.returnValue = "";
+  dialog.showModal();
+  return new Promise((resolve) => { dialogResolve = resolve; });
+}
+const showMessage = (title, lines) => openDialog(title, lines, [{ label: "Close", value: "", primary: true }]);
+const confirmAction = async (title, text, label) =>
+  (await openDialog(title, [text], [{ label, value: "yes", primary: true }, { label: "Cancel", value: "" }])) === "yes";
+
+/* ================= Views ================= */
+function showView(view) {
+  pauseClock();
+  const s = state.progress && state.progress.session;
+  if (!currentBank()) view = "dashboard";
+  if (view === "quiz" && !activeSession()) view = "dashboard";
+  if (view === "quiz" && !state.review && s.finished) view = "results";
+  if (view === "results" && !(s && s.finished)) view = "dashboard";
+  state.view = view;
+  state.settings.view = state.review ? "dashboard" : view;
+  saveSettings();
+  saveProgress();
+  $("app").replaceChildren();
+  if (view === "quiz") { buildQuizShell(); displayQuestion({ enter: true }); }
+  else if (view === "results") renderResults();
+  else renderDashboard();
+  updateHeader();
+  startClock();
+  window.scrollTo({ top: 0 });
+}
+function updateHeader() {
+  const bank = currentBank();
+  $("header-unit").textContent = bank ? bank.title : "No unit selected";
+  const stats = bank ? overallStats() : { attempted: 0, total: 0 };
+  const percent = stats.total ? 100 * stats.attempted / stats.total : 0;
+  $("header-progress-label").textContent = `${stats.attempted} of ${stats.total} explored`;
+  $("header-bar").firstElementChild.style.width = percent + "%";
+  $("header-bar").setAttribute("aria-valuenow", Math.round(percent));
+}
+
+function rankFor(percent) {
+  if (percent >= 100) return "Archivist";
+  if (percent >= 75) return "Adept";
+  if (percent >= 50) return "Scholar";
+  if (percent >= 25) return "Apprentice";
+  return "Initiate";
+}
+
+function renderDashboard() {
+  const bank = currentBank();
+  const app = el("div", { class: "stack" });
+  const importButtons = el("div", { class: "row" },
+    button("Import JSON", "import", { class: bank ? "btn" : "btn primary" }),
+    button("JSON template", "template", { class: "btn ghost" }),
+    !state.banks.has("demo") && button("Restore demo", "demo", { class: "btn ghost" }));
+  const library = el("section", { class: "card stack" },
+    el("h3", { text: "Question banks" }),
+    el("ul", { class: "list" }, [...state.banks.values()].map((b) => el("li", { class: "bank" },
+      el("button", { type: "button", class: "btn bank-pick", "data-action": "select-bank", "data-id": b.unitId, "aria-pressed": String(b === bank) },
+        el("strong", { text: b.title }), el("br"), el("span", { class: "small muted", text: `${b.unitId} · ${b.questions.length} questions` })),
+      button("✕", "remove-bank", { class: "btn ghost", "data-id": b.unitId, "aria-label": `Remove ${b.title}` })))),
+    importButtons);
+
+  if (!bank) {
+    app.append(el("section", { class: "card stack" }, el("h2", { text: "Welcome to the Codex" }), el("p", { class: "muted", text: "Import a JSON question bank to begin." })), library);
+    $("app").append(app);
+    return;
+  }
+
+  const stats = overallStats();
+  const session = state.progress.session;
+  const unfinished = session && !session.finished;
+  const mastery = Math.floor(100 * stats.correct / stats.total);
+  app.append(el("section", { class: "card hero" },
+    el("div", {},
+      el("p", { class: "eyebrow", text: "Welcome back, scholar" }),
+      el("h2", { text: bank.title }),
+      el("p", { class: "muted", text: bank.description || "Your next page of knowledge is waiting." }),
+      el("span", { class: "rank", text: `✦ ${rankFor(mastery)} · ${mastery}% mastered` })),
+    el("div", { class: "stack" },
+      button("Continue Learning →", "continue", { class: "btn primary" }),
+      el("p", { class: "small muted", text: unfinished ? `Resume at question ${session.index + 1} of ${session.keys.length}` : stats.attempted < stats.total ? `${stats.total - stats.attempted} questions not yet tried` : "All questions tried. Start a fresh round." }),
+      session && session.finished && button("View last results", "results", { class: "btn ghost" }))));
+
+  app.append(el("section", { class: "stats", "aria-label": "Unit statistics" },
+    statCard("Total questions", stats.total), statCard("Attempted", stats.attempted),
+    statCard("Correct (latest answer)", stats.correct), statCard("Overall accuracy", percentText(stats.accuracy))));
+
+  const topics = [...stats.topics.keys()].sort((a, b) => a.localeCompare(b));
+  const f = state.filters;
+  const matching = filterQuestions(f).length;
+  const shuffle = el("input", { type: "checkbox", "data-setting": "shuffle" });
+  shuffle.checked = state.settings.shuffle;
+  const builder = el("section", { class: "card stack" },
+    el("h3", { text: "Build a study session" }),
+    el("div", { class: "filters" },
+      selectField("Topic", "topic", [["", "All topics"], ...topics.map((t) => [t, t])], f.topic),
+      selectField("Difficulty", "difficulty", [["", "All difficulties"], ...DIFFICULTIES.map((d) => [d, capitalise(d)])], f.difficulty),
+      selectField("Questions", "pool", [["all", "All questions"], ["new", "Not yet attempted"], ["wrong", "Answered incorrectly"]], f.pool)),
+    el("label", { class: "check" }, shuffle, "Shuffle questions"),
+    el("div", { class: "row between" },
+      el("span", { class: "muted small", id: "match-count", "aria-live": "polite", text: `${matching} matching` }),
+      button("Start session", "start", { class: "btn primary", id: "start-button", disabled: !matching })),
+    el("div", { class: "row" },
+      button("Review all", "review-all"),
+      button(`Review incorrect (${stats.incorrect.length})`, "review-wrong", { disabled: !stats.incorrect.length }),
+      button("Retry incorrect", "retry-record", { disabled: !stats.incorrect.length })));
+
+  const mapPanel = el("section", { class: "card stack" }, el("h3", { text: "Topic mastery" }),
+    el("ul", { class: "list" }, topics.map((name) => {
+      const t = stats.topics.get(name);
+      return el("li", { class: "topic-row" },
+        el("div", { class: "row between small" }, el("span", { text: name }), el("span", { class: "muted", text: `${t.correct}/${t.total} correct` })),
+        barNode(100 * t.correct / t.total, `${name} mastery`, "sage"));
+    })));
+
+  const history = el("section", { class: "card stack" }, el("h3", { text: "Previous results" }),
+    state.progress.history.length
+      ? el("ul", { class: "list small" }, state.progress.history.slice(0, 5).map((h) => el("li", { class: "row between" },
+          el("span", { text: `${new Date(h.at).toLocaleDateString()} · ${h.label}` }),
+          el("span", { class: "muted", text: `${h.correct}/${h.attempted} correct · ${formatTime(h.elapsed)}` }))))
+      : el("p", { class: "muted small", text: "Finished sessions will appear here." }),
+    button("Reset this unit's progress", "reset-unit", { class: "btn ghost danger" }));
+
+  app.append(el("div", { class: "columns" }, el("div", { class: "stack" }, builder, history), el("div", { class: "stack" }, library, mapPanel)));
+  $("app").append(app);
+}
+
+function buildQuizShell() {
+  $("app").append(el("div", { class: "stack narrow" },
+    el("div", { class: "row between" }, button("← Dashboard", "dashboard", { class: "btn ghost" }), el("span", { class: "muted small", id: "quiz-status" })),
+    el("p", { class: "eyebrow", id: "breadcrumb" }),
+    el("div", { class: "row between small" }, el("strong", { id: "counter" }), el("span", { class: "muted", id: "answered-count" })),
+    barNode(0, "Session progress"),
+    el("article", { class: "card question-card", id: "question-card" }),
+    el("nav", { class: "row between nav-bar", "aria-label": "Question navigation" },
+      button("← Previous", "previous", { id: "previous-button" }),
+      button("Skip", "skip", { id: "skip-button", class: "btn ghost" }),
+      button("Next question →", "next", { id: "next-button", class: "btn primary" })),
+    el("details", { class: "card" }, el("summary", { text: "Question map" }), el("div", { class: "map", id: "question-map" })),
+    el("div", { class: "row between" },
+      el("span", { class: "small muted key-hint", text: "1–4 answer · ← → move · S skip" }),
+      button("Finish session", "finish", { id: "finish-button", class: "btn ghost" }))));
+}
+
+function displayExplanations(question, option, answer) {
+  const isCorrect = option.id === question.correctOptionId;
+  const isChosen = Boolean(answer) && answer.selected === option.id;
+  let label = isCorrect ? "✓ Correct answer" : "✕ Not the answer";
+  if (isChosen) label = isCorrect ? "✓ Your answer · correct" : "✕ Your answer · incorrect";
+  return el("div", { class: "explanation" }, el("strong", { text: label }), el("p", { text: option.explanation }));
+}
+
+function displayQuestion({ enter = false, reveal = false } = {}) {
+  const bank = currentBank();
+  const s = activeSession();
+  const key = s.keys[s.index];
+  const q = bank.byKey.get(key);
+  const answer = s.answers[key];
+  const revealed = Boolean(answer) || Boolean(s.isReview);
+  const answered = s.keys.filter((k) => s.answers[k]).length;
+
+  $("breadcrumb").textContent = `${bank.title} › ${q.topic}`;
+  $("counter").textContent = `Question ${s.index + 1} of ${s.keys.length}`;
+  $("answered-count").textContent = s.isReview ? "Read-only review" : `${answered} answered`;
+  const percent = 100 * (s.isReview ? s.index + 1 : answered) / s.keys.length;
+  const bar = $("app").querySelector(".bar");
+  bar.firstElementChild.style.width = percent + "%";
+  bar.setAttribute("aria-valuenow", Math.round(percent));
+  updateStatus();
+
+  const card = $("question-card");
+  card.className = "card question-card";
+  if (enter || reveal) void card.offsetWidth;           // restart animation
+  if (enter) card.classList.add("enter");
+  if (reveal) card.classList.add("reveal");
+
+  let verdict = null;
+  if (revealed) {
+    const text = !answer ? "Not answered. The correct answer is shown below."
+      : answer.correct ? "✦ Well done — that's correct." : "Not quite. Study the explanations below.";
+    verdict = el("p", { class: "verdict" + (answer ? (answer.correct ? " good" : " bad") : ""), text });
+  }
+
+  const options = el("ol", { class: "options" }, q.options.map((o, i) => {
+    const isCorrect = o.id === q.correctOptionId;
+    const isChosen = Boolean(answer) && answer.selected === o.id;
+    const classes = ["option"];
+    if (revealed) {
+      classes.push("locked");
+      if (isCorrect) classes.push("correct");
+      else if (isChosen) classes.push("wrong");
+      if (isChosen) classes.push("chosen");
+    }
+    return el("li", { class: classes.join(" ") },
+      el("button", { type: "button", "data-action": "answer", "data-position": i, "aria-disabled": revealed ? "true" : undefined, "aria-pressed": String(isChosen), "aria-keyshortcuts": String(i + 1) },
+        el("span", { class: "letter", text: o.id.length <= 2 ? o.id : String(i + 1) }),
+        el("span", { class: "option-text", text: o.text }),
+        !revealed && el("kbd", { text: i + 1, "aria-hidden": "true" })),
+      revealed && displayExplanations(q, o, answer));
+  }));
+
+  card.replaceChildren(
+    el("div", { class: "row" }, el("span", { class: "chip", text: q.topic }), el("span", { class: "chip " + q.difficulty, text: capitalise(q.difficulty) })),
+    el("h2", { id: "question-title", tabindex: "-1", text: q.question }),
+    ...(verdict ? [verdict] : []), options);
+
+  const last = s.index === s.keys.length - 1;
+  $("previous-button").disabled = s.index === 0;
+  $("skip-button").hidden = revealed;
+  $("finish-button").hidden = Boolean(s.isReview);
+  $("next-button").disabled = !s.isReview && !answer && !s.skipped[key];
+  $("next-button").textContent = last ? (s.isReview ? "Close review" : "See results →") : "Next question →";
+
+  $("question-map").replaceChildren(...s.keys.map((k, i) => {
+    const a = s.answers[k];
+    const status = a ? (a.correct ? "correct" : "wrong") : s.skipped[k] ? "skipped" : "unanswered";
+    return el("button", { type: "button", class: "dot " + status, "data-action": "jump", "data-position": i, "aria-label": `Question ${i + 1}, ${status}`, "aria-current": i === s.index ? "step" : undefined, text: i + 1 });
+  }));
+  updateHeader();
+}
+function updateStatus() {
+  const s = activeSession();
+  const node = $("quiz-status");
+  if (!node || !s) return;
+  if (s.isReview) { node.textContent = s.label; return; }
+  let streak = 0;                                        // consecutive correct, in answer order
+  for (const a of Object.values(s.answers)) streak = a.correct ? streak + 1 : 0;
+  node.textContent = `${s.label} · ⏱ ${formatTime(elapsedNow(s))}${streak > 1 ? ` · ✦ ${streak} in a row` : ""}`;
+}
+
+function renderResults() {
+  const bank = currentBank();
+  const s = state.progress.session;
+  const r = calculateResults(s);
+  const ring = el("div", { class: "ring" }, el("span", { text: percentText(r.accuracy) }));
+  ring.style.setProperty("--value", r.accuracy || 0);
+  const message = r.accuracy === null ? "No questions were answered this time."
+    : r.accuracy >= 85 ? "Excellent command of this material."
+    : r.accuracy >= 60 ? "Solid progress. A short review will sharpen it."
+    : "A useful map of what to study next.";
+  $("app").append(el("div", { class: "stack narrow" },
+    el("section", { class: "card score" },
+      el("p", { class: "eyebrow", text: `${bank.title} · ${s.label}` }),
+      el("h2", { text: "Session complete" }), ring,
+      el("p", { class: "muted", text: message })),
+    el("section", { class: "stats" },
+      statCard("Attempted", `${r.attempted}/${r.total}`), statCard("Correct", r.correct),
+      statCard("Incorrect", r.incorrect.length), statCard("Accuracy", percentText(r.accuracy)),
+      statCard("Time taken", formatTime(s.elapsed))),
+    el("section", { class: "card stack" }, el("h3", { text: "Performance by topic" }),
+      el("ul", { class: "list" }, [...r.topics].map(([name, t]) => el("li", { class: "topic-row" },
+        el("div", { class: "row between small" }, el("span", { text: name }),
+          el("span", { class: "muted", text: t.attempted ? `${t.correct}/${t.attempted} correct (${Math.round(100 * t.correct / t.attempted)}%)` : "not attempted" })),
+        barNode(t.attempted ? 100 * t.correct / t.attempted : 0, `${name} accuracy`, "sage"))))),
+    el("section", { class: "card stack" }, el("h3", { text: "Incorrectly answered" }),
+      r.incorrect.length
+        ? el("ul", { class: "list missed" }, r.incorrect.map((k) => {
+            const q = bank.byKey.get(k);
+            const text = (id) => q.options.find((o) => o.id === id).text;
+            return el("li", {}, el("p", { text: q.question }),
+              el("p", { class: "small muted", text: `Your answer: ${text(s.answers[k].selected)}` }),
+              el("p", { class: "small", text: `Correct answer: ${text(q.correctOptionId)}` }));
+          }))
+        : el("p", { class: "muted", text: r.attempted ? "None. Every answered question was correct." : "Nothing to show." })),
+    el("div", { class: "row" },
+      button("Retry incorrect", "retry-session", { class: "btn primary", disabled: !r.incorrect.length }),
+      button("Review incorrect", "review-session-wrong", { disabled: !r.incorrect.length }),
+      button("Review all", "review-session"),
+      button("Restart quiz", "restart"),
+      button("Return to dashboard", "dashboard", { class: "btn ghost" }))));
+}
+
+/* ================= Settings and theme ================= */
+function applySettings() {
+  const root = document.documentElement;
+  const s = state.settings;
+  root.dataset.theme = s.theme;
+  root.dataset.text = s.textSize;
+  root.dataset.motion = s.reducedMotion ? "reduced" : "auto";
+  $("theme-button").textContent = s.theme === "dark" ? "☀ Light" : "☾ Dark";
+  $("theme-button").setAttribute("aria-label", `Switch to ${s.theme === "dark" ? "light" : "dark"} theme`);
+  document.querySelectorAll("[data-setting]").forEach((input) => {
+    if (input.type === "checkbox") input.checked = Boolean(s[input.dataset.setting]);
+    else input.value = s[input.dataset.setting];
+  });
+}
+function updateSetting(name, value) {
+  state.settings[name] = value;
+  saveSettings();
+  applySettings();
+}
+const toggleTheme = () => updateSetting("theme", state.settings.theme === "dark" ? "light" : "dark");
+
+function downloadTemplate() {
+  const url = URL.createObjectURL(new Blob([DEMO_TEXT.trim()], { type: "application/json" }));
+  const link = el("a", { href: url, download: "question-bank-template.json" });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/* ================= Events (registered once) ================= */
+const closeSettings = () => $("settings-dialog").close();
+const actions = {
+  theme: toggleTheme,
+  settings: () => $("settings-dialog").showModal(),
+  "close-settings": closeSettings,
+  template: downloadTemplate,
+  "reset-unit": () => { closeSettings(); resetProgress(false); },
+  "reset-all": () => { closeSettings(); resetProgress(true); },
+  import: () => $("file-input").click(),
+  demo: () => { addBank(buildBank(JSON.parse(DEMO_TEXT))); selectBank("demo"); showView("dashboard"); },
+  "select-bank": (t) => { selectBank(t.dataset.id); showView("dashboard"); },
+  "remove-bank": (t) => removeBank(t.dataset.id),
+  dashboard: () => { state.review = null; showView("dashboard"); },
+  results: () => showView("results"),
+  continue: continueLearning,
+  start: () => requestStart(filterQuestions(state.filters), state.filters.topic || (state.filters.difficulty ? capitalise(state.filters.difficulty) + " questions" : "Custom session")),
+  "retry-record": () => requestStart(filterQuestions({ pool: "wrong" }), "Retry incorrect"),
+  "retry-session": () => startQuiz(calculateResults(state.progress.session).incorrect, "Retry incorrect"),
+  restart: () => { const s = state.progress.session; startQuiz(s.source, s.label, s.shuffle); },
+  "review-all": () => reviewFromRecords(false),
+  "review-wrong": () => reviewFromRecords(true),
+  "review-session": () => { const s = state.progress.session; startReview(s.keys, s.answers, "Review: session", "results"); },
+  "review-session-wrong": reviewIncorrectAnswers,
+  answer: (t) => selectAnswer(Number(t.dataset.position)),
+  jump: (t) => goTo(Number(t.dataset.position)),
+  previous: previousQuestion,
+  next: nextQuestion,
+  skip: skipQuestion,
+  finish: requestFinish
+};
+
+function bindEvents() {
+  document.addEventListener("click", (event) => {
+    const target = event.target.closest("[data-action]");
+    if (target && !target.disabled) actions[target.dataset.action](target);
+  });
+  document.addEventListener("change", (event) => {
+    const t = event.target;
+    if (t.dataset.setting) updateSetting(t.dataset.setting, t.type === "checkbox" ? t.checked : t.value);
+    if (t.dataset.filter) {
+      state.filters[t.dataset.filter] = t.value;
+      const count = filterQuestions(state.filters).length;
+      $("match-count").textContent = `${count} matching`;
+      $("start-button").disabled = !count;
+    }
+  });
+  $("file-input").addEventListener("change", (event) => {
+    const files = [...event.target.files];
+    event.target.value = "";            // allows re-importing the same file
+    importFiles(files);
+  });
+  $("message-dialog").addEventListener("close", (event) => {
+    const resolve = dialogResolve;
+    dialogResolve = null;
+    if (resolve) resolve(event.target.returnValue);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (state.view !== "quiz" || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+    if (document.querySelector("dialog[open]") || event.target.matches("input, select, textarea")) return;
+    const s = activeSession();
+    if (/^[1-4]$/.test(event.key)) selectAnswer(Number(event.key) - 1);
+    else if (event.key === "ArrowLeft") previousQuestion();
+    else if (event.key === "ArrowRight") {
+      if (s.isReview || !$("next-button").disabled) { if (s.index < s.keys.length - 1) goTo(s.index + 1); }
+    }
+    else if (event.key.toLowerCase() === "s") skipQuestion();
+    else return;
+    event.preventDefault();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { pauseClock(); saveProgress(); }
+    else startClock();
+  });
+  window.addEventListener("pagehide", () => { pauseClock(); saveProgress(); });
+  window.addEventListener("pageshow", startClock);
+  setInterval(() => { if (state.clockStart !== null) updateStatus(); }, 1000);
+}
+
+/* ================= Start up ================= */
+function init() {
+  const saved = readStore("settings", null);
+  if (saved && typeof saved === "object") Object.assign(state.settings, saved);
+  const library = readStore("library", null);
+  if (Array.isArray(library)) {
+    library.forEach((id) => {
+      const data = readStore("bank." + id, null);
+      if (data && !validateQuestionBank(data).length) state.banks.set(id, buildBank(data));
+    });
+  } else {
+    addBank(buildBank(JSON.parse(DEMO_TEXT)));          // first visit only
+  }
+  if (!state.banks.has(state.settings.unitId)) state.settings.unitId = state.banks.keys().next().value || null;
+  state.progress = state.settings.unitId ? loadProgress(state.settings.unitId) : emptyProgress();
+  applySettings();
+  bindEvents();
+  showView(state.settings.view);
+}
+init();
+})();
+</script>
+</body>
+</html>
